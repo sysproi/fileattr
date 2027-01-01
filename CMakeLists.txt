@@ -22,3 +22,7 @@ target_compile_definitions(app
 	PRIVATE
 		TARGET_TRIPLE="${CMAKE_C_COMPILER_TARGET}"
 )
+target_include_directories(app
+	PUBLIC
+		include
+)
