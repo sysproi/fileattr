@@ -6,7 +6,7 @@
 #include "fileattr.h"
 #include <errno.h>
 
-#define VERSION "0.1"
+#define VERSION "1.0"
 #define COPYRIGHT "Copyright (c) 2026 SysProI"
 #define LICENSE "MIT"
 #define LICENSE_DESC "The Massachusetts Institute of Technology License"
