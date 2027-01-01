@@ -2,7 +2,9 @@
 #include <getopt.h>
 #include <stdlib.h>
 #include <stddef.h>
+
 #include "fileattr.h"
+#include <errno.h>
 
 #define VERSION "0.1"
 #define COPYRIGHT "Copyright (c) 2026 SysProI"
@@ -30,9 +32,9 @@ void hint(const char* msg) {
 	else fprintf(stderr, "\033[33mhint: %s\033[0m", msg);
 }
 
-void fatal_exit(const char* msg) {
+void fatal_exit(const char* msg, bool hint_) {
 	fatal(msg);
-	hint(NULL);
+	if (hint_) hint(NULL);
 	exit(1);
 }
 
@@ -45,7 +47,7 @@ int main(int argc, char** argv) {
 			case 'm': machine = 1; break;
 			case 'h': help = 1; break;
 			case '?':
-				fatal_exit("unknown option\n");
+				fatal_exit("unknown option\n", true);
 
 			case 0: break;
 			case ':': break;
@@ -70,7 +72,7 @@ int main(int argc, char** argv) {
 
 	if (help) {
 		if (machine)
-			fatal_exit("'help' and 'machine' are mutually exclusive\n");
+			fatal_exit("'help' and 'machine' are mutually exclusive\n", true);
 		printf(
 			"usage: fileattr [-h | --help] [-v | --version] [-m | --machine]\n"
 			"       [[--] <filename>]\n"
@@ -92,12 +94,63 @@ int main(int argc, char** argv) {
 	}
 
 	if (optind >= argc)
-		fatal_exit("missing <filename>\n");
+		fatal_exit("missing <filename>\n", true);
 
 	fileattr_t attr = {};
-	fileattr_get(&attr, argv[optind]);
+	if (!fileattr_get(&attr, argv[optind]))
+		fatal_exit(strerror(errno), false);
 
-	printf(attr.filename);
+	if (machine) {
+		printf("%s\x1f%u:%u\x1f%u\x1f%04o\x1f%u\x1f%u\x1f%u\x1f%u:%u\x1f%llu"
+			"\x1f%u\x1f%u\x1f%ld.%ld\x1f%ld.%ld\x1f%ld.%ld",
+			attr.filename, attr.device.majordev, attr.inode, attr.device.minordev,
+			attr.mode, attr.nlink, attr.uid, attr.gid,
+			attr.rdev.majordev, attr.rdev.minordev, attr.size, attr.blksize,
+			attr.blks, attr.atime.tv_sec, attr.atime.tv_nsec, attr.mtime.tv_sec,
+			attr.mtime.tv_nsec, attr.ctime.tv_sec, attr.ctime.tv_nsec);
+	} else {
+		char mode[11]; fileattr_mode_readable(mode, attr.mode);
+		char* device; fileattr_device_readable(&device, attr.device);
+		char* uid; fileattr_uid_readable(&uid, attr.uid);
+		char* gid; fileattr_gid_readable(&gid, attr.gid);
+		char* size; fileattr_size_readable(&size, attr.size);
+		char* atime; fileattr_timespec_readable(&atime, attr.atime);
+		char* mtime; fileattr_timespec_readable(&mtime, attr.mtime);
+		char* ctime; fileattr_timespec_readable(&ctime, attr.ctime);
+
+		if (gid == NULL) gid = uid;
+		
+		printf(
+			"%s: %s %s\n"
+			"  device:            %s\n"
+			"  inode:             %u\n"
+			"  mode:              %s (%04o)\n"
+			"  link count:        %u\n"
+			"  uid:               %s (%u)\n"
+			"  gid:               %s (%u)\n"
+			"  rdev:              %u:%u\n"
+			"  size:              %s (%llu bytes)\n"
+			"  block size:        %u\n"
+			"  block count:       %u\n"
+			"  access time:       %s\n"
+			"  modification time: %s\n"
+			"  change time:       %s\n",
+			attr.filename, mode, size,
+			device, attr.inode, mode, attr.mode,
+			attr.nlink, uid, attr.uid, gid,
+			attr.gid, attr.rdev.majordev, attr.rdev.minordev, size,
+			attr.size, attr.blksize, attr.blks, atime,
+			mtime, ctime);
+		
+		free(device);
+		free(uid);
+		if (uid != gid)
+			free(gid);
+		free(size);
+		free(atime);
+		free(mtime);
+		free(ctime);
+	}
 	
 	return 0;
 }
